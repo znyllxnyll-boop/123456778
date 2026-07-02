@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>7-11 Field Survey PWA</title>
+    <!-- Favicon / Manifest Links -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0b0f19">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/10044/10044847.png">
+    <!-- CSS Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- Offline Banner -->
+    <div id="offline-banner" class="offline-banner">
+        ⚠️ อุปกรณ์อยู่ในโหมดออฟไลน์ ข้อมูลที่สำรวจจะถูกบันทึกไว้ในเครื่องชั่วคราว
+    </div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header>
+            <div class="logo-container">
+                <!-- SVG Icon for Survey/Checklist -->
+                <svg viewBox="0 0 24 24">
+                    <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                </svg>
+            </div>
+            <h1>7-11 SURVEY FIELD</h1>
+            <p>ระบบบันทึกข้อมูลและส่งสำรวจหน้างาน 7-Eleven</p>
+        </header>
+
+        <!-- Status & Queue Bar -->
+        <div class="status-bar">
+            <div class="status-badge">
+                <span id="status-dot" class="status-dot online"></span>
+                <span id="status-text">เชื่อมต่อออนไลน์</span>
+            </div>
+            <div id="queue-badge" class="offline-queue-badge" onclick="app.showQueueModal()">
+                ค้างส่ง: <span id="queue-count">0</span> รายการ
+            </div>
+        </div>
+
+        <!-- Form Setup -->
+        <form id="survey-form" onsubmit="app.handleSubmit(event)">
+            <!-- Branch Code -->
+            <div class="form-group">
+                <label for="branch-code">รหัสสาขา 7-Eleven</label>
+                <div class="input-wrapper">
+                    <span class="input-icon">
+                        <svg fill="currentColor" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+                    </span>
+                    <input type="text" id="branch-code" class="form-control" placeholder="ระบุรหัสสาขา 5 หลัก เช่น 01234" required pattern="\d{5}" title="รหัสสาขาต้องเป็นตัวเลข 5 หลัก">
+                </div>
+            </div>
+
+            <!-- Branch Name -->
+            <div class="form-group">
+                <label for="branch-name">ชื่อสาขา</label>
+                <div class="input-wrapper">
+                    <span class="input-icon">
+                        <svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+                    </span>
+                    <input type="text" id="branch-name" class="form-control" placeholder="ระบุชื่อสาขา เช่น สาขาประชาราษฎร์บำเพ็ญ" required>
+                </div>
+            </div>
+
+            <!-- Surveyor Name -->
+            <div class="form-group">
+                <label for="surveyor-name">ชื่อผู้สำรวจ</label>
+                <div class="input-wrapper">
+                    <span class="input-icon">
+                        <svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                    </span>
+                    <input type="text" id="surveyor-name" class="form-control" placeholder="ระบุชื่อ-นามสกุลของคุณ" required>
+                </div>
+            </div>
+
+            <!-- Media Capture Card -->
+            <div class="media-section">
+                <div class="media-tabs">
+                    <button type="button" id="tab-photo" class="media-tab active" onclick="app.setMediaMode('photo')">ถ่ายภาพสด (บังคับ)</button>
+                    <button type="button" id="tab-video" class="media-tab" onclick="app.setMediaMode('video')">ถ่ายวิดีโอ (10 วินาที)</button>
+                </div>
+
+                <!-- Camera stream preview box -->
+                <div class="camera-preview-container">
+                    <video id="camera-stream" autoplay playsinline muted></video>
+                    <div class="camera-overlay"></div>
+                    <!-- Recording Timer Overlay -->
+                    <div id="rec-timer" class="rec-timer">
+                        <span class="dot"></span> REC <span id="rec-duration">00:00</span>
+                    </div>
+                </div>
+
+                <!-- Action Button Row -->
+                <div class="action-buttons-row" style="margin-bottom: 12px;">
+                    <button type="button" id="btn-camera-toggle" class="btn-capture" style="background:#374151" onclick="app.initCamera()">
+                        เปิดกล้องถ่ายสด
+                    </button>
+                    <button type="button" id="btn-capture-action" class="btn-capture" disabled onclick="app.captureMedia()">
+                        <!-- Dynamic SVG Icon by JS -->
+                        <span id="capture-btn-text">กรุณาเปิดกล้อง</span>
+                    </button>
+                </div>
+
+                <!-- Gallery Upload Row -->
+                <div style="margin-bottom: 12px;">
+                    <button type="button" class="btn-capture" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); width: 100%; justify-content: center; gap: 8px;" onclick="document.getElementById('file-upload').click()">
+                        <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+                        เลือกรูปภาพจากอัลบั้ม (หลายรูป)
+                    </button>
+                    <input type="file" id="file-upload" accept="image/*" multiple style="display:none;" onchange="app.handleFileUpload(event)">
+                </div>
+
+                <!-- Media Preview Grid -->
+                <div class="media-preview-grid" id="media-preview-grid">
+                    <div class="preview-box" id="video-preview-container" style="display:none; grid-column: span 2; aspect-ratio: 16/9;">
+                        <span class="badge">วิดีโอ</span>
+                        <video id="video-preview" controls></video>
+                        <button type="button" class="btn-delete" onclick="app.deleteMedia('video')">×</button>
+                    </div>
+                    <!-- Photo preview cards will be generated dynamically by JS -->
+                </div>
+            </div>
+
+            <!-- GPS Panel -->
+            <div class="gps-panel">
+                <div class="gps-info">
+                    <span class="gps-title">พิกัด GPS ปัจจุบัน</span>
+                    <span id="gps-coords" class="gps-coords">ยังไม่ได้รับข้อมูลพิกัด</span>
+                </div>
+                <div id="gps-status" class="gps-status searching">กำลังค้นหา...</div>
+            </div>
+
+            <!-- Submit Button -->
+            <button type="submit" id="btn-submit" class="btn-submit" disabled>
+                ส่งข้อมูลการสำรวจ
+            </button>
+            <div id="submit-helper-info" style="font-size: 0.75rem; color: var(--text-secondary); text-align: center; margin-top: 8px; line-height: 1.4;"></div>
+        </form>
+    </div>
+
+    <!-- Processing Loader Dialog -->
+    <div id="loader-overlay" class="loader-overlay">
+        <div class="loader-card">
+            <div class="spinner"></div>
+            <div id="loader-text" class="loader-text">กำลังดำเนินการ...</div>
+            <div id="loader-subtext" class="loader-subtext">โปรดอย่าปิดหน้านี้หรือล็อคหน้าจอ</div>
+        </div>
+    </div>
+
+    <!-- Offline Sync Queue Modal -->
+    <div id="queue-overlay" class="queue-overlay">
+        <div class="queue-card">
+            <div class="queue-header">
+                <h3 class="queue-title">รายการรอดำเนินการ</h3>
+                <button type="button" class="btn-close-queue" onclick="app.closeQueueModal()">×</button>
+            </div>
+            <div id="queue-list" class="queue-list">
+                <!-- Javascript will populate this list -->
+            </div>
+            <button type="button" id="btn-sync-action" class="btn-sync-all" onclick="app.syncOfflineQueue()">
+                ส่งข้อมูลทั้งหมดขึ้นคลาวด์
+            </button>
+        </div>
+    </div>
+
+    <!-- JS Application Script -->
+    <script src="app.js"></script>
+</body>
+</html>
